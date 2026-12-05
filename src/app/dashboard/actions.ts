@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin, createSession, destroySession, verifyPassword, isAdminConfigured } from "@/lib/auth";
-import { updateContent } from "@/lib/content/store";
-import type { BlogPost, InquiryStatus, Tour, TourRegion } from "@/lib/content/types";
+import { getContent, updateContent } from "@/lib/content/store";
+import { isAllowedPhotoUrl, normalisePhotos } from "@/lib/content/photos";
+import type { BlogPost, InquiryStatus, Photo, Tour, TourRegion } from "@/lib/content/types";
 
 export type LoginState = { error?: string };
 export type FormState = { error?: string };
@@ -61,15 +62,24 @@ function parseTags(value: string): string[] {
     .slice(0, 12);
 }
 
-function parseGallery(value: string): string[] {
+function parseGallery(value: string): Photo[] {
   if (!value) return [];
   try {
     const parsed = JSON.parse(value);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is string => typeof item === "string" && item.length > 0).slice(0, 40);
+    return normalisePhotos(parsed)
+      .filter((photo) => isAllowedPhotoUrl(photo.url))
+      .slice(0, 20);
   } catch {
     return [];
   }
+}
+
+function newId(prefix: string): string {
+  const random =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID().slice(0, 8)
+      : Math.random().toString(36).slice(2, 10);
+  return `${prefix}-${Date.now()}-${random}`;
 }
 
 function displayDate(iso: string): string {
@@ -89,9 +99,15 @@ function readTimeFor(blocks: string[]): string {
 
 function touchPublicPages(): void {
   revalidatePath("/");
-  revalidatePath("/blog");
-  revalidatePath("/group-tours");
+  // "layout" revalidates the list page and every detail page underneath it,
+  // so an edited article or tour does not stay stale on its own URL.
+  revalidatePath("/blog", "layout");
+  revalidatePath("/group-tours", "layout");
   revalidatePath("/dashboard");
+}
+
+function normaliseTitle(value: string): string {
+  return value.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
@@ -139,8 +155,9 @@ export async function savePostAction(
     ? dateInput
     : new Date().toISOString().slice(0, 10);
   const requestedSlug = text(formData, "slug") || title;
-  const image = text(formData, "image");
-  const imageAlt = text(formData, "imageAlt");
+  const requestedImage = text(formData, "image");
+  const image = isAllowedPhotoUrl(requestedImage) ? requestedImage : "";
+  const imageAlt = text(formData, "imageAlt").slice(0, 160);
   const author = text(formData, "author") || "AUZBIZ Travel Desk";
 
   if (!title) return { error: "A title is required." };
@@ -150,10 +167,32 @@ export async function savePostAction(
   if (blocks.length === 0) return { error: "Add at least one paragraph of content." };
   if (!slugify(requestedSlug)) return { error: "Add a slug using letters or numbers." };
 
-  const status = text(formData, "status") === "published" ? "published" : "draft";
+  const current = await getContent();
+  const existing = id ? current.blogPosts.find((post) => post.id === id) : undefined;
+  if (id && !existing) {
+    return { error: "That article no longer exists. It may have been deleted in another tab." };
+  }
+
+  const clash = current.blogPosts.find(
+    (post) => post.id !== id && normaliseTitle(post.title) === normaliseTitle(title),
+  );
+  if (clash) {
+    return {
+      error: `“${clash.title}” already exists. Open it from the Blog list and edit that article instead of creating a second copy.`,
+    };
+  }
+
+  const intent = text(formData, "intent");
+  const status =
+    intent === "publish"
+      ? "published"
+      : intent === "draft"
+        ? "draft"
+        : existing?.status ?? "draft";
   const featured = bool(formData, "featured");
   const tags = parseTags(text(formData, "tags"));
   const now = new Date().toISOString();
+  const entryId = id || newId("post");
 
   await updateContent((draft) => {
     const others = draft.blogPosts.filter((post) => post.id !== id);
@@ -162,8 +201,26 @@ export async function savePostAction(
       others.map((post) => post.slug),
     );
 
+    // A published URL that changes keeps working: record the old slug and
+    // point any earlier redirect at the newest one.
+    if (existing && existing.slug !== slug && existing.status === "published") {
+      draft.redirects = draft.redirects
+        .filter((entry) => !(entry.entity === "post" && entry.from === slug))
+        .map((entry) =>
+          entry.entity === "post" && entry.to === existing.slug
+            ? { ...entry, to: slug }
+            : entry,
+        );
+      draft.redirects.push({
+        entity: "post",
+        from: existing.slug,
+        to: slug,
+        createdAt: now,
+      });
+    }
+
     const entry: BlogPost = {
-      id: id || `post-${Date.now()}`,
+      id: entryId,
       slug,
       title,
       excerpt,
@@ -187,7 +244,40 @@ export async function savePostAction(
   });
 
   touchPublicPages();
-  redirect(`/dashboard/blog?saved=${id ? "updated" : "created"}`);
+  redirect(`/dashboard/blog/${entryId}?saved=${id ? "updated" : "created"}`);
+}
+
+export async function duplicatePostAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const id = text(formData, "id");
+  if (!id) return;
+
+  let createdId = "";
+  const now = new Date().toISOString();
+
+  await updateContent((draft) => {
+    const source = draft.blogPosts.find((post) => post.id === id);
+    if (!source) return;
+
+    createdId = newId("post");
+    const slug = uniqueSlug(
+      slugify(`${source.slug}-copy`),
+      draft.blogPosts.map((post) => post.slug),
+    );
+
+    draft.blogPosts.unshift({
+      ...source,
+      id: createdId,
+      slug,
+      title: `${source.title} (copy)`,
+      status: "draft",
+      featured: false,
+      updatedAt: now,
+    });
+  });
+
+  touchPublicPages();
+  redirect(createdId ? `/dashboard/blog/${createdId}?saved=copy` : "/dashboard/blog");
 }
 
 export async function deletePostAction(formData: FormData): Promise<void> {
@@ -244,14 +334,16 @@ export async function saveTourAction(
   const groupSize = text(formData, "groupSize");
   const highlights = parseLines(text(formData, "highlights"));
   const coverImage = text(formData, "coverImage");
-  const coverAlt = text(formData, "coverAlt");
-  const promoImage = text(formData, "promoImage");
-  const promoAlt = text(formData, "promoAlt");
+  const coverAlt = text(formData, "coverAlt").slice(0, 160);
   const gallery = parseGallery(text(formData, "gallery"));
-  const status = text(formData, "status") === "published" ? "published" : "draft";
+  const priceCheckedInput = text(formData, "priceCheckedOn");
+  const priceCheckedOn = /^\d{4}-\d{2}-\d{2}$/.test(priceCheckedInput)
+    ? priceCheckedInput
+    : undefined;
   const featured = bool(formData, "featured");
   const requestedSlug = text(formData, "slug") || title;
   const now = new Date().toISOString();
+  const entryId = id || newId("tour");
 
   if (!title) return { error: "A tour title is required." };
   if (!destination) return { error: "Add the destination or cities covered." };
@@ -260,16 +352,54 @@ export async function saveTourAction(
   if (!duration) return { error: "Add the duration, e.g. “7 nights · 8 days”." };
   if (!slugify(requestedSlug)) return { error: "Add a slug using letters or numbers." };
 
+  const current = await getContent();
+  const existing = id ? current.tours.find((tour) => tour.id === id) : undefined;
+  if (id && !existing) {
+    return { error: "That tour no longer exists. It may have been deleted in another tab." };
+  }
+
+  const clash = current.tours.find(
+    (tour) => tour.id !== id && normaliseTitle(tour.title) === normaliseTitle(title),
+  );
+  if (clash) {
+    return {
+      error: `“${clash.title}” already exists. Edit that tour, or use Duplicate on the tours list if this is a new departure.`,
+    };
+  }
+
+  const intent = text(formData, "intent");
+  const status =
+    intent === "publish"
+      ? "published"
+      : intent === "draft"
+        ? "draft"
+        : existing?.status ?? "draft";
+
   await updateContent((draft) => {
-    const existing = draft.tours.find((tour) => tour.id === id);
     const others = draft.tours.filter((tour) => tour.id !== id);
     const slug = uniqueSlug(
       slugify(requestedSlug),
       others.map((tour) => tour.slug),
     );
 
+    if (existing && existing.slug !== slug && existing.status === "published") {
+      draft.redirects = draft.redirects
+        .filter((entry) => !(entry.entity === "tour" && entry.from === slug))
+        .map((entry) =>
+          entry.entity === "tour" && entry.to === existing.slug
+            ? { ...entry, to: slug }
+            : entry,
+        );
+      draft.redirects.push({
+        entity: "tour",
+        from: existing.slug,
+        to: slug,
+        createdAt: now,
+      });
+    }
+
     const entry: Tour = {
-      id: id || `tour-${Date.now()}`,
+      id: entryId,
       slug,
       title,
       destination,
@@ -279,12 +409,11 @@ export async function saveTourAction(
       departure,
       duration,
       price,
+      priceCheckedOn,
       groupSize: groupSize || undefined,
       highlights,
-      coverImage: coverImage || undefined,
-      coverAlt: coverImage ? coverAlt || title : undefined,
-      promoImage: promoImage || undefined,
-      promoAlt: promoImage ? promoAlt || title : undefined,
+      coverImage: isAllowedPhotoUrl(coverImage) ? coverImage : undefined,
+      coverAlt: isAllowedPhotoUrl(coverImage) ? coverAlt || title : undefined,
       gallery,
       status,
       featured,
@@ -298,7 +427,44 @@ export async function saveTourAction(
   });
 
   touchPublicPages();
-  redirect(`/dashboard/tours?saved=${id ? "updated" : "created"}`);
+  redirect(`/dashboard/tours/${entryId}?saved=${id ? "updated" : "created"}`);
+}
+
+export async function duplicateTourAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const id = text(formData, "id");
+  if (!id) return;
+
+  let createdId = "";
+  const now = new Date().toISOString();
+
+  await updateContent((draft) => {
+    const source = draft.tours.find((tour) => tour.id === id);
+    if (!source) return;
+
+    createdId = newId("tour");
+    const slug = uniqueSlug(
+      slugify(`${source.slug}-copy`),
+      draft.tours.map((tour) => tour.slug),
+    );
+
+    draft.tours.unshift({
+      ...source,
+      id: createdId,
+      slug,
+      title: `${source.title} (copy)`,
+      status: "draft",
+      featured: false,
+      departure: "Dates on request",
+      // The copy has not been price-checked for the new departure.
+      priceCheckedOn: undefined,
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+
+  touchPublicPages();
+  redirect(createdId ? `/dashboard/tours/${createdId}?saved=copy` : "/dashboard/tours");
 }
 
 export async function deleteTourAction(formData: FormData): Promise<void> {

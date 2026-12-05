@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
-import { ArrowLeft, ExternalLink, Info } from "lucide-react";
+import { useActionState, useState } from "react";
+import { ArrowLeft, ExternalLink } from "lucide-react";
 import type { BlogPost } from "@/lib/content/types";
 import { savePostAction, type FormState } from "@/app/dashboard/actions";
-import { Input, Label, Select, Textarea } from "@/components/ui";
+import { Input, Label, Textarea } from "@/components/ui";
 import ImageUploader from "./ImageUploader";
-import SaveButton from "./SaveButton";
+import ContentEditor from "./ContentEditor";
+import SaveActions, { confirmDiscard, useUnsavedChanges } from "./SaveActions";
 
 const categories = [
   "Destination Guide",
@@ -22,21 +23,30 @@ const categories = [
 
 export default function PostForm({ post }: { post?: BlogPost }) {
   const [state, formAction] = useActionState<FormState, FormData>(savePostAction, {});
+  const [dirty, setDirty] = useState(false);
   const today = new Date().toISOString().slice(0, 10);
+  const published = post?.status === "published";
+
+  useUnsavedChanges(dirty);
 
   return (
-    <form action={formAction} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <form
+      action={formAction}
+      onChange={() => setDirty(true)}
+      className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]"
+    >
       <input type="hidden" name="id" value={post?.id ?? ""} />
 
-      <div className="lg:col-span-2 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 lg:col-span-2">
         <Link
           href="/dashboard/blog"
+          onClick={(event) => confirmDiscard(dirty, event)}
           className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft size={15} /> Back to blog
         </Link>
-        <div className="flex items-center gap-3">
-          {post?.status === "published" && (
+        <div className="flex flex-wrap items-center gap-3">
+          {published && (
             <Link
               href={`/blog/${post.slug}`}
               target="_blank"
@@ -45,14 +55,14 @@ export default function PostForm({ post }: { post?: BlogPost }) {
               View live <ExternalLink size={12} />
             </Link>
           )}
-          <SaveButton label={post ? "Save changes" : "Create post"} />
+          <SaveActions status={post?.status} />
         </div>
       </div>
 
       {state.error && (
         <div
           role="alert"
-          className="lg:col-span-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300 lg:col-span-2"
         >
           {state.error}
         </div>
@@ -62,7 +72,8 @@ export default function PostForm({ post }: { post?: BlogPost }) {
         <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
           <h2 className="text-base font-semibold text-foreground">Article</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Write the headline and body. The excerpt is what appears on the blog index.
+            The headline and excerpt appear on the blog index. The body is what
+            readers see after they open it.
           </p>
 
           <div className="mt-5 space-y-4">
@@ -92,36 +103,28 @@ export default function PostForm({ post }: { post?: BlogPost }) {
               <p className="mt-1 text-[11px] text-muted-foreground">Up to 320 characters.</p>
             </div>
 
-            <div>
-              <Label htmlFor="content">Article body</Label>
-              <Textarea
-                id="content"
-                name="content"
-                required
-                rows={18}
-                defaultValue={post?.content.join("\n\n")}
-                placeholder={"Write one paragraph per block.\n\n## Use this for a section heading\n\n- Bullet points work too\n- Like this\n\n> And this creates a pull quote."}
-                className="font-[inherit] leading-relaxed"
-              />
-              <p className="mt-1.5 flex gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
-                <Info size={12} className="mt-0.5 shrink-0" />
-                Separate paragraphs with a blank line. Start a line with ## for a heading,
-                - for a bullet, or &gt; for a quote.
-              </p>
-            </div>
+            <ContentEditor
+              name="content"
+              label="Article body"
+              rows={18}
+              defaultValue={post?.content.join("\n\n")}
+              onChange={() => setDirty(true)}
+            />
           </div>
         </section>
 
         <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
           <h2 className="text-base font-semibold text-foreground">Cover image</h2>
           <p className="mt-1 mb-5 text-xs text-muted-foreground">
-            Landscape images work best (roughly 1600 × 900).
+            Landscape images work best (roughly 1600 × 900). You can add more
+            photos inside the article body.
           </p>
           <ImageUploader
             name="image"
             label="Cover photo"
             hint="Optional"
             initialValue={post?.image}
+            onChange={() => setDirty(true)}
           />
           <div className="mt-4">
             <Label htmlFor="imageAlt">Image description</Label>
@@ -141,12 +144,21 @@ export default function PostForm({ post }: { post?: BlogPost }) {
           <h2 className="text-base font-semibold text-foreground">Publishing</h2>
 
           <div className="mt-4 space-y-4">
-            <div>
-              <Label htmlFor="status">Visibility</Label>
-              <Select id="status" name="status" defaultValue={post?.status ?? "draft"}>
-                <option value="draft">Draft — hidden from the site</option>
-                <option value="published">Published — live on the blog</option>
-              </Select>
+            <div className="rounded-xl border border-border bg-surface px-3.5 py-3">
+              <span
+                className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                  published
+                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
+                    : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
+                }`}
+              >
+                {published ? "Live" : "Draft"}
+              </span>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                {published
+                  ? "This article is on the public blog. “Update live” saves and keeps it published."
+                  : "Only signed-in staff can see this article. “Publish” puts it on the public blog."}
+              </p>
             </div>
 
             <div>
@@ -211,7 +223,7 @@ export default function PostForm({ post }: { post?: BlogPost }) {
                 placeholder="auto-generated-from-title"
               />
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Leave blank to build it from the title.
+                Changing this on a live article adds a redirect from the old address.
               </p>
             </div>
 
@@ -226,6 +238,17 @@ export default function PostForm({ post }: { post?: BlogPost }) {
           </div>
         </section>
       </aside>
+
+      <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card/95 px-4 py-3 shadow-lg backdrop-blur lg:col-span-2">
+        <p className="text-xs text-muted-foreground">
+          <span className={dirty ? "font-semibold text-amber-700 dark:text-amber-300" : ""}>
+            {dirty ? "Unsaved changes" : "No unsaved changes"}
+          </span>
+          {" · "}
+          {published ? "Live on the site" : "Saved as a draft"}
+        </p>
+        <SaveActions status={post?.status} compact />
+      </div>
     </form>
   );
 }

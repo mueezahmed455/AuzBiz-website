@@ -55,12 +55,13 @@ export default function ContactForm() {
   const [formStatus, setFormStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [formError, setFormError] = useState("");
 
-  // The visa catalogue and service pages link here with a service preset.
+  // The visa catalogue, tour pages, and service pages link here with a preset.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const rawService = params.get("service")?.slice(0, 100).trim() ?? "";
     const destination = params.get("destination")?.slice(0, 200).trim() ?? "";
-    if (!rawService && !destination) return;
+    const tour = params.get("tour")?.slice(0, 140).trim() ?? "";
+    if (!rawService && !destination && !tour) return;
 
     const normalised =
       serviceOptions.find(
@@ -70,8 +71,12 @@ export default function ContactForm() {
     window.setTimeout(() => {
       setForm((prev) => ({
         ...prev,
-        service: normalised || prev.service,
+        service: normalised || (tour ? "Group Tours" : prev.service),
         destination: destination || prev.destination,
+        message:
+          tour && !prev.message
+            ? `Assalam o Alaikum, I'm interested in the ${tour} package. Please share the next available dates and the final price.`
+            : prev.message,
       }));
     }, 0);
   }, []);

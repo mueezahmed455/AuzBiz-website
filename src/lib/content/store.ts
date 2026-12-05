@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { get, put } from "@vercel/blob";
+import { normalisePhotos } from "./photos";
 import { seedContent } from "./seed";
 import type { BlogPost, Inquiry, SiteContent, Tour } from "./types";
 
@@ -32,11 +33,21 @@ function cloneSeed(): SiteContent {
 
 /** Fill fields added after a content file was first written. */
 function normalise(raw: SiteContent): SiteContent {
+  const tours = Array.isArray(raw.tours) ? raw.tours : [];
+  const blogPosts = Array.isArray(raw.blogPosts) ? raw.blogPosts : [];
+
   return {
     version: 1,
-    blogPosts: Array.isArray(raw.blogPosts) ? raw.blogPosts : [],
-    tours: Array.isArray(raw.tours) ? raw.tours : [],
+    blogPosts,
+    // Galleries used to be string[]; normalisePhotos upgrades them in place so
+    // the dashboard never has to deal with two shapes.
+    tours: tours.map((tour) => ({
+      ...tour,
+      gallery: normalisePhotos(tour.gallery),
+      priceCheckedOn: tour.priceCheckedOn || undefined,
+    })),
     inquiries: Array.isArray(raw.inquiries) ? raw.inquiries : [],
+    redirects: Array.isArray(raw.redirects) ? raw.redirects : [],
     updatedAt: raw.updatedAt ?? new Date().toISOString(),
   };
 }
@@ -218,6 +229,20 @@ export async function getTourBySlug(slug: string): Promise<Tour | undefined> {
   return tours.find((tour) => tour.slug === slug);
 }
 
+export async function getPostRedirect(slug: string): Promise<string | undefined> {
+  const content = await getContentSafe();
+  return content.redirects.find(
+    (entry) => entry.entity === "post" && entry.from === slug,
+  )?.to;
+}
+
+export async function getTourRedirect(slug: string): Promise<string | undefined> {
+  const content = await getContentSafe();
+  return content.redirects.find(
+    (entry) => entry.entity === "tour" && entry.from === slug,
+  )?.to;
+}
+
 // ── Inquiries ────────────────────────────────────────────────────────────────
 
 export async function addInquiry(
@@ -255,6 +280,45 @@ const ALLOWED_TYPES: Record<string, string> = {
 
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
+/**
+ * The browser-supplied MIME type is a claim, not a fact. Check the file
+ * signature before writing anything to storage.
+ */
+function sniffImageType(buffer: Buffer): string | null {
+  if (buffer.length < 12) return null;
+
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return "image/jpeg";
+  }
+  if (
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a
+  ) {
+    return "image/png";
+  }
+  if (buffer.subarray(0, 4).toString("ascii") === "GIF8") {
+    return "image/gif";
+  }
+  if (
+    buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buffer.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return "image/webp";
+  }
+  if (buffer.subarray(4, 8).toString("ascii") === "ftyp") {
+    const brand = buffer.subarray(8, 12).toString("ascii");
+    if (brand === "avif" || brand === "avis") return "image/avif";
+  }
+
+  return null;
+}
+
 export async function saveImage(file: File): Promise<string> {
   if (!ALLOWED_TYPES[file.type]) {
     throw new Error("Only JPG, PNG, WebP, AVIF, or GIF images are allowed.");
@@ -263,7 +327,13 @@ export async function saveImage(file: File): Promise<string> {
     throw new Error("Images must be smaller than 8 MB.");
   }
 
-  const extension = ALLOWED_TYPES[file.type];
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const detected = sniffImageType(buffer);
+  if (!detected || detected !== file.type) {
+    throw new Error("That file is not a valid image of the type it claims to be.");
+  }
+
+  const extension = ALLOWED_TYPES[detected];
   const base = file.name
     .replace(/\.[^.]+$/, "")
     .replace(/[^a-zA-Z0-9-_]/g, "-")
@@ -279,16 +349,15 @@ export async function saveImage(file: File): Promise<string> {
   }
 
   if (mode === "blob") {
-    const blob = await put(`auzbiz/uploads/${filename}`, file, {
+    const blob = await put(`auzbiz/uploads/${filename}`, buffer, {
       access: "public",
       addRandomSuffix: true,
-      contentType: file.type,
+      contentType: detected,
     });
     return blob.url;
   }
 
   await fs.mkdir(UPLOAD_DIR, { recursive: true });
-  const buffer = Buffer.from(await file.arrayBuffer());
   await fs.writeFile(path.join(UPLOAD_DIR, filename), buffer);
   // Served by /api/uploads/[name] rather than /uploads/... because Next's
   // production server does not pick up files added to public/ after boot.

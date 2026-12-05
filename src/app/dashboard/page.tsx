@@ -30,6 +30,7 @@ export default async function DashboardOverviewPage() {
       blogPosts: [],
       tours: [],
       inquiries: [],
+      redirects: [],
       version: 1,
       updatedAt: "",
     };

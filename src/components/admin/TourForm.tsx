@@ -1,30 +1,41 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
-import { ArrowLeft, ExternalLink, Info } from "lucide-react";
+import { useActionState, useState } from "react";
+import { ArrowLeft, ExternalLink } from "lucide-react";
 import type { Tour } from "@/lib/content/types";
 import { saveTourAction, type FormState } from "@/app/dashboard/actions";
 import { Input, Label, Select, Textarea } from "@/components/ui";
 import ImageUploader from "./ImageUploader";
-import SaveButton from "./SaveButton";
+import PhotoManager from "./PhotoManager";
+import ContentEditor from "./ContentEditor";
+import SaveActions, { confirmDiscard, useUnsavedChanges } from "./SaveActions";
 
 export default function TourForm({ tour }: { tour?: Tour }) {
   const [state, formAction] = useActionState<FormState, FormData>(saveTourAction, {});
+  const [dirty, setDirty] = useState(false);
+  const published = tour?.status === "published";
+
+  useUnsavedChanges(dirty);
 
   return (
-    <form action={formAction} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <form
+      action={formAction}
+      onChange={() => setDirty(true)}
+      className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]"
+    >
       <input type="hidden" name="id" value={tour?.id ?? ""} />
 
-      <div className="lg:col-span-2 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 lg:col-span-2">
         <Link
           href="/dashboard/tours"
+          onClick={(event) => confirmDiscard(dirty, event)}
           className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft size={15} /> Back to group tours
         </Link>
-        <div className="flex items-center gap-3">
-          {tour?.status === "published" && (
+        <div className="flex flex-wrap items-center gap-3">
+          {published && (
             <Link
               href={`/group-tours/${tour.slug}`}
               target="_blank"
@@ -33,14 +44,14 @@ export default function TourForm({ tour }: { tour?: Tour }) {
               View live <ExternalLink size={12} />
             </Link>
           )}
-          <SaveButton label={tour ? "Save changes" : "Create tour"} />
+          <SaveActions status={tour?.status} />
         </div>
       </div>
 
       {state.error && (
         <div
           role="alert"
-          className="lg:col-span-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300 lg:col-span-2"
         >
           {state.error}
         </div>
@@ -50,7 +61,7 @@ export default function TourForm({ tour }: { tour?: Tour }) {
         <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
           <h2 className="text-base font-semibold text-foreground">Tour details</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            These fields power the public group tours page and the tour cards.
+            This is what visitors read on the tour page and the cards.
           </p>
 
           <div className="mt-5 space-y-4">
@@ -102,20 +113,16 @@ export default function TourForm({ tour }: { tour?: Tour }) {
               <p className="mt-1 text-[11px] text-muted-foreground">Up to 240 characters.</p>
             </div>
 
-            <div>
-              <Label htmlFor="description">Full description</Label>
-              <Textarea
-                id="description"
-                name="description"
-                rows={12}
-                defaultValue={tour?.description.join("\n\n")}
-                placeholder={"One paragraph per block.\n\n## Optional heading\n\n- Bullet points\n- Work too"}
-              />
-              <p className="mt-1.5 flex gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
-                <Info size={12} className="mt-0.5 shrink-0" />
-                Blank line between paragraphs. ## for a heading, - for a bullet.
-              </p>
-            </div>
+            <ContentEditor
+              name="description"
+              label="Full description"
+              rows={12}
+              defaultValue={tour?.description.join("\n\n")}
+              onChange={() => setDirty(true)}
+              placeholder={
+                "One paragraph per block.\n\n## What the week looks like\n\n- Day 1 — arrive and settle in\n- Day 2 — guided old city walk\n\n> A line you want to stand out."
+              }
+            />
 
             <div>
               <Label htmlFor="highlights">What&apos;s included</Label>
@@ -133,54 +140,41 @@ export default function TourForm({ tour }: { tour?: Tour }) {
 
         <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
           <h2 className="text-base font-semibold text-foreground">Photos</h2>
-          <p className="mt-1 mb-5 text-xs text-muted-foreground">
-            Upload the cover photo first, then add the rest of the group photos.
+          <p className="mt-1 text-xs text-muted-foreground">
+            The cover appears on cards and at the top of the tour page. The gallery
+            appears underneath the description.
           </p>
 
-          <div className="space-y-5">
-            <ImageUploader
-              name="coverImage"
-              label="Cover photo"
-              hint="Shown on cards"
-              initialValue={tour?.coverImage}
-            />
+          <div className="mt-5 space-y-5">
             <div>
-              <Label htmlFor="coverAlt">Cover photo description</Label>
-              <Input
-                id="coverAlt"
-                name="coverAlt"
-                maxLength={160}
-                defaultValue={tour?.coverAlt}
-                placeholder="Describe the photo for screen readers"
-              />
-            </div>
-
-            <div className="border-t border-border pt-5">
               <ImageUploader
-                name="promoImage"
-                label="Promo hero photo"
-                hint="4K photo for homepage & services promo slot; falls back to the designed art"
-                initialValue={tour?.promoImage}
+                name="coverImage"
+                label="Cover photo"
+                hint="Shown on cards and the tour header"
+                initialValue={tour?.coverImage}
+                onChange={() => setDirty(true)}
               />
-              <div>
-                <Label htmlFor="promoAlt">Promo photo description</Label>
+              <div className="mt-3">
+                <Label htmlFor="coverAlt">Cover photo description</Label>
                 <Input
-                  id="promoAlt"
-                  name="promoAlt"
+                  id="coverAlt"
+                  name="coverAlt"
                   maxLength={160}
-                  defaultValue={tour?.promoAlt}
-                  placeholder="Describe the photo for screen readers"
+                  defaultValue={tour?.coverAlt}
+                  placeholder="What is happening in this photo?"
                 />
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Read by screen readers and used by Google Images.
+                </p>
               </div>
             </div>
 
             <div className="border-t border-border pt-5">
-              <ImageUploader
+              <PhotoManager
                 name="gallery"
-                label="Group photo gallery"
-                hint="Up to 20 photos"
-                multiple
-                initialValues={tour?.gallery}
+                initialPhotos={tour?.gallery}
+                max={20}
+                onChange={() => setDirty(true)}
               />
             </div>
           </div>
@@ -192,12 +186,21 @@ export default function TourForm({ tour }: { tour?: Tour }) {
           <h2 className="text-base font-semibold text-foreground">Publishing</h2>
 
           <div className="mt-4 space-y-4">
-            <div>
-              <Label htmlFor="status">Visibility</Label>
-              <Select id="status" name="status" defaultValue={tour?.status ?? "draft"}>
-                <option value="draft">Draft — hidden from the site</option>
-                <option value="published">Published — live on group tours</option>
-              </Select>
+            <div className="rounded-xl border border-border bg-surface px-3.5 py-3">
+              <span
+                className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                  published
+                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
+                    : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
+                }`}
+              >
+                {published ? "Live" : "Draft"}
+              </span>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                {published
+                  ? "This tour is visible to everyone. “Update live” saves and keeps it published."
+                  : "Only signed-in staff can see this tour. “Publish” puts it on the public group tours page."}
+              </p>
             </div>
 
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-surface px-3.5 py-3">
@@ -256,6 +259,20 @@ export default function TourForm({ tour }: { tour?: Tour }) {
             </div>
 
             <div>
+              <Label htmlFor="priceCheckedOn">Price checked on</Label>
+              <Input
+                id="priceCheckedOn"
+                name="priceCheckedOn"
+                type="date"
+                defaultValue={tour?.priceCheckedOn}
+              />
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Only fill this in after confirming the price with the office. The
+                public page shows the date, so travellers know the price is current.
+              </p>
+            </div>
+
+            <div>
               <Label htmlFor="groupSize">Group size</Label>
               <Input
                 id="groupSize"
@@ -273,10 +290,24 @@ export default function TourForm({ tour }: { tour?: Tour }) {
                 defaultValue={tour?.slug}
                 placeholder="auto-generated-from-title"
               />
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Changing this on a live tour adds a redirect from the old address.
+              </p>
             </div>
           </div>
         </section>
       </aside>
+
+      <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card/95 px-4 py-3 shadow-lg backdrop-blur lg:col-span-2">
+        <p className="text-xs text-muted-foreground">
+          <span className={dirty ? "font-semibold text-amber-700 dark:text-amber-300" : ""}>
+            {dirty ? "Unsaved changes" : "No unsaved changes"}
+          </span>
+          {" · "}
+          {published ? "Live on the site" : "Saved as a draft"}
+        </p>
+        <SaveActions status={tour?.status} compact />
+      </div>
     </form>
   );
 }

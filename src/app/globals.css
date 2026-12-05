@@ -276,11 +276,6 @@ html {
   box-shadow: var(--shadow-xl);
 }
 
-/* ── Page loader: hidden before paint on repeat visits (see layout.tsx) ── */
-html[data-auzbiz-loaded="1"] [data-page-loader] {
-  display: none !important;
-}
-
 /* ── Skeleton shimmer blocks ── */
 .skeleton-text {
   height: 0.875rem;

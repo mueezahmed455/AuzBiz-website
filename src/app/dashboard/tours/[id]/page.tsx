@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import TourForm from "@/components/admin/TourForm";
+import SavedBanner from "@/components/admin/SavedBanner";
 import { requireAdminPage } from "@/lib/auth";
 import { getContent } from "@/lib/content/store";
 import type { Tour } from "@/lib/content/types";
@@ -10,11 +11,13 @@ export const dynamic = "force-dynamic";
 
 export default async function EditTourPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ saved?: string }>;
 }) {
   await requireAdminPage();
-  const { id } = await params;
+  const [{ id }, { saved }] = await Promise.all([params, searchParams]);
 
   let tour: Tour | undefined;
   try {
@@ -33,10 +36,11 @@ export default async function EditTourPage({
         </p>
         <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-foreground">Edit group tour</h1>
         <p className="mt-1.5 text-sm text-muted-foreground">
-          Add photos, update the departure date, or hide the tour from the site.
+          Add photos, update the departure date, or move the tour back to drafts.
         </p>
       </header>
-      <TourForm tour={tour} />
+      <SavedBanner kind={saved} published={tour.status === "published"} item="tour" />
+      <TourForm key={tour.id} tour={tour} />
     </div>
   );
 }

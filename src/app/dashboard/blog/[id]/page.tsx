@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import PostForm from "@/components/admin/PostForm";
+import SavedBanner from "@/components/admin/SavedBanner";
 import { requireAdminPage } from "@/lib/auth";
 import { getContent } from "@/lib/content/store";
 import type { BlogPost } from "@/lib/content/types";
@@ -10,11 +11,13 @@ export const dynamic = "force-dynamic";
 
 export default async function EditPostPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ saved?: string }>;
 }) {
   await requireAdminPage();
-  const { id } = await params;
+  const [{ id }, { saved }] = await Promise.all([params, searchParams]);
 
   let post: BlogPost | undefined;
   try {
@@ -32,9 +35,12 @@ export default async function EditPostPage({
           Blog
         </p>
         <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-foreground">Edit article</h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">Changes go live as soon as you save a published article.</p>
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          Changes to a published article go live as soon as you press “Update live”.
+        </p>
       </header>
-      <PostForm post={post} />
+      <SavedBanner kind={saved} published={post.status === "published"} item="article" />
+      <PostForm key={post.id} post={post} />
     </div>
   );
 }

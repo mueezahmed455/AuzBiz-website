@@ -188,7 +188,7 @@ export default function AUZPromoBanner({
     umrah: {
       eyebrow: "Sacred",
       title: "SACRED UMRAH JOURNEY",
-      sub: "Perform Umrah 2024–25 · Packages to Makkah & Medina · Dedicated Services",
+      sub: "Umrah packages · Makkah & Madinah · Visa, hotels and ziyarat",
       cta: "BOOK YOUR UMRAH",
       ctaVariant: "gold" as const,
       icon: <SmallIconRow color={darkOnLight ? "#ffd966" : "#ffd966"}><Plane size={18} strokeWidth={2.2} /><Globe size={18} strokeWidth={2.2} /></SmallIconRow>,
@@ -196,7 +196,7 @@ export default function AUZPromoBanner({
     education: {
       eyebrow: undefined,
       title: "YOUR GLOBAL EDUCATION BEGINS",
-      sub: "Study Abroad · UK, USA, Canada, Australia · Expert University Admissions & Visa Guidance",
+      sub: "Study Abroad · University admissions and visa guidance",
       cta: "STUDY ABROAD NOW",
       ctaVariant: "navy" as const,
       icon: <SmallIconRow color={darkOnLight ? "#0b1b3a" : "#0b1b3a"}><Globe size={18} strokeWidth={2.2} /><GraduationCap size={18} strokeWidth={2.2} /></SmallIconRow>,
@@ -204,7 +204,7 @@ export default function AUZPromoBanner({
     group: {
       eyebrow: undefined,
       title: "EXPLORE THE WORLD TOGETHER",
-      sub: "Guided Group Tours · Europe, Asia, Africa · Memorable Travel Experiences · Hassle-Free Bookings",
+      sub: "Guided Group Tours · International and domestic departures · Small groups",
       cta: "VIEW GROUP TOURS",
       ctaVariant: "orange" as const,
       icon: <SmallIconRow color={darkOnLight ? "#ffffff" : "#ffffff"}><Users size={18} strokeWidth={2.2} /><Camera size={18} strokeWidth={2.2} /></SmallIconRow>,

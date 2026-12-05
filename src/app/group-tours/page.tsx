@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Camera, Compass, MapPin, MessageCircle } from "lucide-react";
 import { getPublishedTours } from "@/lib/content/store";
-import type { TourRegion } from "@/lib/content/types";
+import type { Photo, TourRegion } from "@/lib/content/types";
 import TourCard from "@/components/TourCard";
 import Gallery from "@/components/Gallery";
-import AUZPromoBanner from "@/components/promo/AUZPromoBanner";
 
 export const dynamic = "force-dynamic";
 
@@ -31,11 +30,20 @@ export default async function GroupToursPage({
 
   const tours = await getPublishedTours();
   const filtered = active === "All" ? tours : tours.filter((tour) => tour.region === active);
-  const photos = tours.flatMap((tour) => [
-    ...(tour.coverImage ? [tour.coverImage] : []),
+  const photos: Photo[] = tours.flatMap((tour) => [
+    ...(tour.coverImage
+      ? [{ url: tour.coverImage, alt: tour.coverAlt ?? tour.title }]
+      : []),
     ...tour.gallery,
   ]);
-  const uniquePhotos = Array.from(new Set(photos)).slice(0, 12);
+  const seen = new Set<string>();
+  const uniquePhotos = photos
+    .filter((photo) => {
+      if (seen.has(photo.url)) return false;
+      seen.add(photo.url);
+      return true;
+    })
+    .slice(0, 12);
 
   const counts = regions.reduce((map, region) => {
     map[region] =
@@ -67,8 +75,9 @@ export default async function GroupToursPage({
                 <span className="text-amber-400">with good company.</span>
               </h1>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-white/60 sm:text-lg">
-                Small-group departures from Lahore, planned end to end. Every listing shows
-                what is included, what it costs, and the photos from the trip itself.
+                Small-group departures from Lahore, planned end to end. Every listing
+                shows what is included and what it costs, so you can compare before
+                you message us.
               </p>
             </div>
 
@@ -93,16 +102,8 @@ export default async function GroupToursPage({
         </div>
       </section>
 
-      {/* Group tours promo — AUZBIZ 2×2 identity, wired into the revenue surface */}
-      <section className="bg-background dark:bg-slate-950 py-12 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <AUZPromoBanner
-            variant="group"
-            href="/group-tours"
-            className="max-w-3xl"
-          />
-        </div>
-      </section>
+      {/* Group tours promo section removed: the page already lists the tours.
+          Keeping the old banner here repeated the same service grid twice. */}
 
       <section className="bg-background py-12 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -183,10 +184,10 @@ export default async function GroupToursPage({
                 </p>
               </div>
               <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <MapPin size={12} /> Real trips, not stock photography
+                <MapPin size={12} /> Photos from AUZBIZ groups
               </span>
             </div>
-            <Gallery images={uniquePhotos} label="AUZBIZ group tour photo" />
+            <Gallery photos={uniquePhotos} label="AUZBIZ group tour photo" />
           </div>
         </section>
       )}

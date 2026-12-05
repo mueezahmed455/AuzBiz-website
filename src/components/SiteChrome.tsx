@@ -7,7 +7,6 @@ import BackToTop from "./BackToTop";
 import WhatsAppWidget from "./WhatsAppWidget";
 import MobileCTA from "./MobileCTA";
 import ScrollProgress from "./ScrollProgress";
-import PageLoader from "./PageLoader";
 
 export default function SiteChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -20,7 +19,6 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
 
   return (
     <>
-      <PageLoader />
       <ScrollProgress />
       <a href="#main-content" className="skip-link">
         Skip to main content

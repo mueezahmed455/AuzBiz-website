@@ -3,10 +3,12 @@
 import Image from "next/image";
 import { useId, useRef, useState } from "react";
 import { ImagePlus, Loader2, Trash2, UploadCloud } from "lucide-react";
+import { uploadImage } from "@/lib/client-image";
 
 type BaseProps = {
   label: string;
   hint?: string;
+  onChange?: () => void;
 };
 
 type SingleProps = BaseProps & {
@@ -22,7 +24,7 @@ type MultiProps = BaseProps & {
 };
 
 export default function ImageUploader(props: SingleProps | MultiProps) {
-  const { label, hint } = props;
+  const { label, hint, onChange } = props;
   const inputId = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const [urls, setUrls] = useState<string[]>(
@@ -47,17 +49,9 @@ export default function ImageUploader(props: SingleProps | MultiProps) {
         const file = accepted[index];
         setProgress(accepted.length > 1 ? `Uploading ${index + 1} of ${accepted.length}…` : "Uploading…");
 
-        const body = new FormData();
-        body.append("file", file);
-
-        const response = await fetch("/api/admin/upload", { method: "POST", body });
-        const payload = (await response.json()) as { url?: string; error?: string };
-
-        if (!response.ok || !payload.url) {
-          throw new Error(payload.error || "Upload failed.");
-        }
-
-        setUrls((current) => (isMultiple ? [...current, payload.url as string] : [payload.url as string]));
+        const url = await uploadImage(file);
+        setUrls((current) => (isMultiple ? [...current, url] : [url]));
+        onChange?.();
       }
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : "Upload failed.");
@@ -101,7 +95,10 @@ export default function ImageUploader(props: SingleProps | MultiProps) {
               />
               <button
                 type="button"
-                onClick={() => setUrls((current) => current.filter((item) => item !== url))}
+                onClick={() => {
+                  setUrls((current) => current.filter((item) => item !== url));
+                  onChange?.();
+                }}
                 className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-lg bg-slate-950/70 text-white backdrop-blur transition-colors hover:bg-red-600"
                 aria-label="Remove image"
               >

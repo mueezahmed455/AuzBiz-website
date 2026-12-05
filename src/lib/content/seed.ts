@@ -208,5 +208,6 @@ export const seedContent: SiteContent = {
   blogPosts: seedPosts,
   tours: seedTours,
   inquiries: [],
+  redirects: [],
   updatedAt: new Date().toISOString(),
 };

@@ -1,4 +1,6 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
+import { isAllowedPhotoUrl } from "@/lib/content/photos";
 
 function renderList(lines: string[]): ReactNode {
   return (
@@ -30,6 +32,40 @@ export default function RichText({
       {blocks.map((block, index) => {
         const trimmed = block.trim();
         if (!trimmed) return null;
+
+        // Inline photo inserted by the dashboard editor: ![caption](url).
+        // Only URLs produced by our uploader are rendered; anything else is
+        // shown as plain text rather than fetched or embedded.
+        const photo = trimmed.match(/^!\[([^\]]*)\]\((\S+)\)$/);
+        if (photo) {
+          const [, caption, url] = photo;
+          if (!isAllowedPhotoUrl(url)) {
+            return (
+              <p key={index} className="my-4 text-[15px] leading-relaxed text-muted-foreground">
+                {trimmed}
+              </p>
+            );
+          }
+
+          return (
+            <figure key={index} className="my-7">
+              <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-border bg-surface">
+                <Image
+                  src={url}
+                  alt={caption.trim() || "AUZBIZ article photo"}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 768px"
+                  className="object-cover"
+                />
+              </div>
+              {caption.trim() && (
+                <figcaption className="mt-2 text-center text-xs text-muted-foreground">
+                  {caption.trim()}
+                </figcaption>
+              )}
+            </figure>
+          );
+        }
 
         if (trimmed.startsWith("### ")) {
           return (

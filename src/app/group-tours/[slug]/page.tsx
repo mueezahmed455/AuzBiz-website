@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { getPublishedTours, getTourBySlug } from "@/lib/content/store";
+import { formatDateTime } from "@/lib/content/format";
 import RichText from "@/components/RichText";
 import Gallery from "@/components/Gallery";
 import TourArtwork from "@/components/TourArtwork";
@@ -187,7 +188,7 @@ export default async function TourDetailPage({ params }: Props) {
                   </div>
                   <span className="text-xs text-muted-foreground">{tour.gallery.length} photos</span>
                 </div>
-                <Gallery images={tour.gallery} label={`${tour.title} photo`} />
+                <Gallery photos={tour.gallery} label={`${tour.title} photo`} />
               </div>
             )}
 
@@ -210,6 +211,11 @@ export default async function TourDetailPage({ params }: Props) {
                 Starting from
               </p>
               <p className="mt-1 text-2xl font-bold tracking-tight text-foreground">{tour.price}</p>
+              {tour.priceCheckedOn && (
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Price checked {formatDateTime(tour.priceCheckedOn)}
+                </p>
+              )}
 
               <dl className="mt-5 space-y-3 border-t border-border pt-4 text-xs">
                 <div className="flex items-start justify-between gap-3">

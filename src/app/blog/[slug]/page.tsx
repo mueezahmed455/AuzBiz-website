@@ -53,6 +53,7 @@ export default async function BlogPostPage({ params }: Props) {
   const related = await getRelatedPosts(post.slug, post.category, 3);
   const shareUrl = `${SITE}/blog/${post.slug}`;
   const shareText = `${post.title} — ${shareUrl}`;
+  const updated = new Date(post.updatedAt);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -60,7 +61,9 @@ export default async function BlogPostPage({ params }: Props) {
     headline: post.title,
     description: post.excerpt,
     datePublished: post.sortDate,
-    dateModified: post.sortDate,
+    dateModified: Number.isNaN(updated.getTime())
+      ? post.sortDate
+      : updated.toISOString(),
     author: { "@type": "Organization", name: post.author },
     publisher: {
       "@type": "Organization",

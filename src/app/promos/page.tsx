@@ -3,10 +3,9 @@ import { AUZPromoGrid } from "@/components/promo/AUZPromoBanner";
 import AUZCampaignFlyer from "@/components/promo/AUZCampaignFlyer";
 
 export const metadata: Metadata = {
-  title: "AUZBIZ Promos — Umrah, Education, Group Tours & Visa",
-  description:
-    "AUZBIZ Group service promos: Sacred Umrah Journey, Global Education, Explore the World Together, and Experienced Visa Solutions.",
-  robots: { index: true, follow: true },
+  title: "Campaign assets",
+  description: "Internal AUZBIZ service cards for WhatsApp and campaign pages.",
+  robots: { index: false, follow: false },
 };
 
 export const dynamic = "force-dynamic";
@@ -20,12 +19,12 @@ export default function PromosPage() {
             AUZBIZ Group
           </p>
           <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-5xl">
-            Dream Beyond Borders
+            Campaign assets
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground">
-            Four service-led promos, one brand line. Use these wherever you need a
-            fast, on-brand service hook — homepage, dedicated pages, campaigns, or
-            WhatsApp snippets.
+            Four service messages for WhatsApp and campaign pages. Each card opens
+            a pre-filled message and links to the matching page on the site. This
+            page is for staff and is not indexed by search engines.
           </p>
         </div>
 
@@ -55,13 +54,8 @@ export default function PromosPage() {
 
         <div className="mt-10 space-y-3 text-sm text-muted-foreground">
           <p>
-            Each card links to the matching service surface. Swap the inline SVG
-            background art for real departure photos through the dashboard upload
-            flow when the desk has 4K photos ready.
-          </p>
-          <p>
-            Variant keys: <code>umrah</code>, <code>education</code>,{" "}
-            <code>group</code>, <code>visa</code>.
+            Replace the artwork with real departure photos when the desk has them
+            ready. The cards are not linked from the public navigation.
           </p>
         </div>
       </main>

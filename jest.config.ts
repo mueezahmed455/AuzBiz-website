@@ -8,8 +8,9 @@ const config: Config = {
     '^@/(.*)$': '<rootDir>/src/$1',
   },
   testMatch: ['**/__tests__/**/*.[jt]s?(x)', '**/?(*.)+(spec|test).[tj]s?(x)'],
-  // Keep stale session worktrees (e.g. .claude/worktrees) out of test runs.
+  // Keep sibling session worktrees (e.g. .claude/worktrees) out of test discovery.
   testPathIgnorePatterns: ['/node_modules/', '/.next/', '/.claude/', '/coverage/'],
+  modulePathIgnorePatterns: ['/\.claude/worktrees/', '/\.next/'],
   collectCoverageFrom: [
     'src/**/*.{ts,tsx}',
     '!src/**/*.d.ts',

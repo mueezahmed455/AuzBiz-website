@@ -95,11 +95,6 @@ export default function RootLayout({
           }}
         />
         <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{if(sessionStorage.getItem('auzbiz-loaded')==='1'){document.documentElement.setAttribute('data-auzbiz-loaded','1')}}catch(e){}})()`,
-          }}
-        />
-        <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
