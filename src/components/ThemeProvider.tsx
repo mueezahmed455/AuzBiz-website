@@ -45,9 +45,11 @@ export default function ThemeProvider({
         : document.documentElement.classList.contains("dark")
           ? "dark"
           : "light";
+
     window.setTimeout(() => {
       setTheme(initial);
       setHydrated(true);
+      document.documentElement.classList.add("theme-ready");
     }, 0);
   }, []);
 

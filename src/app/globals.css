@@ -3,27 +3,27 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  /* ── Premium slate scale ── */
-  --color-slate-50: #f8fafc;
-  --color-slate-100: #f1f5f9;
-  --color-slate-200: #e2e8f0;
-  --color-slate-300: #cbd5e1;
-  --color-slate-400: #94a3b8;
-  --color-slate-500: #64748b;
-  --color-slate-600: #475569;
-  --color-slate-700: #334155;
-  --color-slate-800: #1e293b;
-  --color-slate-900: #0f172a;
-  --color-slate-950: #020617;
+  /* Neutral scale: warm stone in light mode, deep blue-black in dark mode. */
+  --color-slate-50: #faf9f5;
+  --color-slate-100: #f3f0e7;
+  --color-slate-200: #e4dfd2;
+  --color-slate-300: #c9c2b1;
+  --color-slate-400: #9a9b90;
+  --color-slate-500: #74796f;
+  --color-slate-600: #596158;
+  --color-slate-700: #3f4a43;
+  --color-slate-800: #26382f;
+  --color-slate-900: #172820;
+  --color-slate-950: #0c1d17;
 
-  /* ── Premium amber/gold scale ── */
-  --color-amber-50: #fffbeb;
-  --color-amber-100: #fef3c7;
-  --color-amber-200: #fde68a;
-  --color-amber-400: #fbbf24;
-  --color-amber-500: #f59e0b;
-  --color-amber-600: #d97706;
-  --color-amber-900: #713f12;
+  /* Champagne brass scale. */
+  --color-amber-50: #fbf7ed;
+  --color-amber-100: #f4ead2;
+  --color-amber-200: #e8d29d;
+  --color-amber-400: #d2ad69;
+  --color-amber-500: #c49a5a;
+  --color-amber-600: #9d7438;
+  --color-amber-900: #5d451f;
 
   /* ── Semantic tokens (utilities like bg-card, border-border, ring-ring) ── */
   --color-background: var(--background);
@@ -94,26 +94,26 @@
   --duration-slow: 400ms;
 }
 
-.dark {
-  --background: #020617;
-  --foreground: #fafafa;
-  --surface: #071021;
-  --surface-elevated: #0b1120;
-  --card: #0b1120;
-  --card-hover: #111827;
-  --border: #1e293b;
-  --border-soft: #172033;
-  --card-border: #1e293b;
-  --input: #1e293b;
-  --ring: #fbbf24;
-  --muted: #94a3b8;
-  --muted-foreground: #94a3b8;
-  --accent: #fbbf24;
-  --accent-foreground: #020617;
-  --primary: #fafafa;
-  --primary-foreground: #020617;
-  --nav-bg: rgba(2, 6, 23, 0.7);
-  --shadow-glow: 0 0 40px -10px rgba(245, 158, 11, 0.15);
+ .dark {
+  --background: #09110f;
+  --foreground: #f4f1e8;
+  --surface: #101a17;
+  --surface-elevated: #15211d;
+  --card: #111e1a;
+  --card-hover: #1a2923;
+  --border: #2b3b35;
+  --border-soft: #22312c;
+  --card-border: #2b3b35;
+  --input: #2a3a34;
+  --ring: #d2ad69;
+  --muted: #aeb5ad;
+  --muted-foreground: #abb5ae;
+  --accent: #d2ad69;
+  --accent-foreground: #09110f;
+  --primary: #f4f1e8;
+  --primary-foreground: #09110f;
+  --nav-bg: rgba(9, 17, 15, 0.86);
+  --shadow-glow: 0 0 44px -12px rgba(210, 173, 105, 0.22);
 }
 
 /* ── Utility classes mapped to tokens ── */
@@ -128,6 +128,9 @@
 .text-muted-foreground { color: var(--muted-foreground); }
 .bg-card { background-color: var(--card); }
 .bg-surface { background-color: var(--surface); }
+.bg-background { background-color: var(--background); }
+.bg-primary { background-color: var(--primary); }
+.text-primary { color: var(--primary); }
 
 .dark .text-slate-500 { color: var(--muted-foreground); }
 .dark .text-gray-500 { color: var(--muted); }
@@ -154,6 +157,14 @@ html {
 ::-webkit-scrollbar-track { background: var(--surface); }
 ::-webkit-scrollbar-thumb { background: var(--muted-foreground); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+/* Keep theme transitions deliberate and avoid a flash from switching classes. */
+html.theme-ready body,
+html.theme-ready body * {
+  transition-property: color, background-color, border-color, box-shadow;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+}
 
 ::selection { background-color: var(--accent); color: var(--accent-foreground); }
 
